@@ -25,6 +25,11 @@ versions separately. Pull requests validate but do not produce delivery bundles.
 This is continuous delivery packaging; automated server deployment, hosting and
 container-registry publishing are not enabled.
 
+Celery 5.4.0, Kombu 5.6.2 and redis-py 5.3.1 are pinned together. Fresh installs
+must retain this compatible transport set: newer unpinned Kombu releases can
+require a newer Redis client even when Celery itself still installs. The Docker
+check waits for a real worker ping before submitting jobs.
+
 ## Reproduce locally
 
 From `backend`, with its virtual environment active:

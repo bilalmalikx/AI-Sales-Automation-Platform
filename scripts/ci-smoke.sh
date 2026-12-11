@@ -24,7 +24,18 @@ services:
 YAML
 COMPOSE=(docker compose -f "$ROOT/backend/docker-compose.yml" -f "$CI_OVERRIDE")
 case "${1:-}" in
-  start) "${COMPOSE[@]}" up -d --build --wait --wait-timeout 120 ;;
+  start)
+    "${COMPOSE[@]}" up -d --build --wait --wait-timeout 120
+    for attempt in $(seq 1 15); do
+      if "${COMPOSE[@]}" exec -T worker celery -A app.tasks.celery_app:celery_app inspect ping --timeout 3 >/dev/null 2>&1; then
+        exit 0
+      fi
+      sleep 2
+    done
+    echo 'CI worker did not become ready; inspect container logs.' >&2
+    "${COMPOSE[@]}" logs --no-color --tail 80 worker beat
+    exit 1
+    ;;
   logs) "${COMPOSE[@]}" logs --no-color --tail 150 ;;
   stop) "${COMPOSE[@]}" down --volumes --remove-orphans ;;
   *) echo 'Usage: bash scripts/ci-smoke.sh start|logs|stop' >&2; exit 2 ;;

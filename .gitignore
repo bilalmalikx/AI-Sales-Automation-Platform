@@ -34,8 +34,6 @@ node_modules/
 frontend/dist/
 frontend/.angular/
 
-# Docker
-*.dockerignore
 # Backend local configuration, mailbox and worker state
 backend/.env.*
 !backend/.env.example

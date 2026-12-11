@@ -1,63 +1,136 @@
-name: CI
-
+name: CI and delivery
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
-
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   frontend:
-    name: Frontend build & test
+    name: Frontend tests and production build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '18'
-          cache: 'npm'
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: |
-          npm ci --no-audit --prefer-offline || npm install
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build --if-present
-
-      - name: Run frontend tests
-        working-directory: frontend
-        run: npm test --if-present
-
+          node-version: '22.14.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit
+      - run: npm test
+      - run: npm run build:production
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-production
+          path: frontend/dist/frontend/browser/
+          if-no-files-found: error
+          retention-days: 7
   backend:
-    name: Backend checks
+    name: Backend (${{ matrix.database }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: salesway
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: salesway_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U salesway -d salesway_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-
-      - name: Install backend requirements (if present)
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check app tests
+      - run: ruff format --check app tests
+      - name: Migrated database tests and coverage
+        env:
+          SALESWAY_TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+asyncpg://salesway:ci-test-password@localhost:5432/salesway_test' || '' }}
         run: |
-          if [ -f backend/requirements.txt ]; then
-            python -m pip install --upgrade pip
-            pip install -r backend/requirements.txt
-          else
-            echo "No backend/requirements.txt found — skipping install"
-          fi
-
-      - name: Run backend tests (if present)
+          if [ -z "${SALESWAY_TEST_DATABASE_URL:-}" ]; then unset SALESWAY_TEST_DATABASE_URL; fi
+          python -m pytest --junitxml=junit.xml --cov-report=xml:coverage.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-results-${{ matrix.database }}
+          path: |
+            backend/junit.xml
+            backend/coverage.xml
+            backend/htmlcov/
+          retention-days: 7
+  workflow-smoke:
+    name: Docker API and worker end-to-end
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: salesway-ci
+      SALESWAY_API_PORT: '8003'
+      SALESWAY_DB_PORT: '15433'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install httpx==0.28.1
+      - name: Start isolated local-provider stack
+        run: bash scripts/ci-smoke.sh start
+      - name: Exercise full workflow
+        run: python backend/scripts/smoke.py --url http://localhost:8003
+      - name: Container logs
+        if: always()
+        run: bash scripts/ci-smoke.sh logs
+      - name: Stop disposable CI stack
+        if: always()
+        run: bash scripts/ci-smoke.sh stop
+  delivery:
+    name: Package tested delivery bundle
+    needs: [workflow-smoke]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-production
+          path: delivery/frontend/
+      - name: Package backend source and revision
         run: |
-          if [ -d backend/tests ]; then
-            pytest -q
-          else
-            echo "No backend/tests folder found — skipping tests"
-          fi
+          git archive HEAD backend scripts docs README.md | tar -x -C delivery
+          printf '%s\n' "$GITHUB_SHA" > delivery/REVISION
+          tar -czf skilledhat-delivery.tar.gz -C delivery .
+          sha256sum skilledhat-delivery.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skilledhat-delivery-${{ github.sha }}
+          path: |
+            skilledhat-delivery.tar.gz
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

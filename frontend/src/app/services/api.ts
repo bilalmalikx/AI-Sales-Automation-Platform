@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { firstValueFrom } from 'rxjs';
+import { AssistantStreamEvent, readEventStream } from '../utils/event-stream';
 import { Page } from '../models/backend';
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -27,6 +28,21 @@ export class Api {
         );
       throw error;
     }
+  }
+  async streamPost(path: string, body: unknown, onEvent: (event: AssistantStreamEvent) => void, signal: AbortSignal): Promise<void> {
+    const response = await fetch(this.url(path), {
+      method: 'POST', credentials: 'include', signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      throw new Error(error?.error?.message || `Request failed (${response.status}).`);
+    }
+    if (!response.body || !response.headers.get('Content-Type')?.includes('text/event-stream')) {
+      throw new Error('Live streaming is unavailable. Please retry.');
+    }
+    await readEventStream(response.body, onEvent);
   }
   get<T>(path: string): Promise<T> {
     return this.request<T>('GET', path);

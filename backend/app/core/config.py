@@ -57,10 +57,21 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = Field("", validation_alias=AliasChoices("OPENAI_API_KEY", "GROQ_API_KEY"))
     LLM_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = Field("gpt-4o", validation_alias=AliasChoices("LLM_MODEL", "OPENAI_MODEL"))
+    OLLAMA_BASE_URL: str = "http://localhost:11434/v1"
+    OLLAMA_MODEL: str = "skilledhat-llama3.2:3b"
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 4096
     LLM_TIMEOUT_SECONDS: int = 60
     LLM_MAX_RETRIES: int = 3
+    ASSISTANT_ENABLED: bool = True
+    ASSISTANT_MODEL_CONCURRENCY: int = Field(2, ge=1, le=8)
+    ASSISTANT_CIRCUIT_FAILURES: int = Field(3, ge=1, le=10)
+    ASSISTANT_CIRCUIT_COOLDOWN_SECONDS: int = Field(30, ge=1, le=300)
+    ASSISTANT_RETENTION_DAYS: int = Field(30, ge=1, le=365)
+    ASSISTANT_MODEL: str = ""
+    ASSISTANT_MAX_TOOL_CALLS: int = Field(6, ge=1, le=10)
+    ASSISTANT_MAX_LLM_CALLS: int = Field(4, ge=1, le=6)
+    ASSISTANT_TIMEOUT_SECONDS: int = Field(25, ge=5, le=60)
 
     # ── Email Providers ──────────────────────────────────────────────────────
     EMAIL_PROVIDER: Literal["local", "smtp"] = "local"
@@ -85,7 +96,7 @@ class Settings(BaseSettings):
 
     LOCAL_MAIL_DIR: str = "var/mailbox"
     API_TOKEN: str = ""
-    AI_PROVIDER: Literal["local", "openai"] = "local"
+    AI_PROVIDER: Literal["local", "openai", "ollama"] = "local"
     CALENDAR_PROVIDER: Literal["local", "google"] = "local"
     LIVE_DELIVERY_ENABLED: bool = False
     SMTP_TLS: Literal["starttls", "ssl", "none"] = Field(
@@ -138,6 +149,31 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self):
+        if self.AI_PROVIDER == "ollama":
+            from urllib.parse import urlsplit
+
+            endpoint = urlsplit(self.OLLAMA_BASE_URL)
+            if (
+                endpoint.scheme != "http"
+                or endpoint.hostname
+                not in {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
+                or endpoint.username
+                or endpoint.password
+            ):
+                raise ValueError(
+                    "Ollama requires a local HTTP endpoint; remote/cloud endpoints are not allowed"
+                )
+            if any(
+                ":cloud" in model.lower() for model in [self.OLLAMA_MODEL, self.ASSISTANT_MODEL]
+            ):
+                raise ValueError(
+                    "Cloud-tagged models are not allowed for the local Ollama provider"
+                )
+            self.LLM_BASE_URL = self.OLLAMA_BASE_URL
+            self.OPENAI_MODEL = self.OLLAMA_MODEL
+            self.OPENAI_API_KEY = (
+                "ollama"  # Local OpenAI-compatible endpoint ignores this dummy key.
+            )
         if self.is_production:
             if self.SECRET_KEY.startswith("change-me") or len(self.SECRET_KEY) < 32:
                 raise ValueError("Production requires a strong SECRET_KEY")

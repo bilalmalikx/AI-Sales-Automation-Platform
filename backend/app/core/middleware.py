@@ -21,7 +21,8 @@ logger = structlog.get_logger(__name__)
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        request_id = str(uuid.uuid4())
+        request.state.request_id = request_id
 
         # Bind to structlog context — all log calls within this request inherit these.
         structlog.contextvars.clear_contextvars()
@@ -41,6 +42,10 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             duration_ms=duration_ms,
         )
 
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time"] = f"{duration_ms}ms"
         return response

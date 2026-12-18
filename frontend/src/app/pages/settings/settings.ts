@@ -21,6 +21,16 @@ interface IntegrationStatus {
 })
 export class Settings {
   auth = inject(Auth);
+  logoutBusy = signal(false);
+  logoutError = signal('');
+  async logout(): Promise<void> {
+    if (this.logoutBusy()) return;
+    this.logoutBusy.set(true);
+    this.logoutError.set('');
+    try { await this.auth.logout(); }
+    catch (error) { this.logoutError.set(error instanceof Error ? error.message : 'Could not log out. Please try again.'); }
+    finally { this.logoutBusy.set(false); }
+  }
   inviteEmail = '';
   inviteNotice = signal('');
   inviteBusy = signal(false);

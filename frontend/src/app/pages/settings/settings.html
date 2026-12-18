@@ -3,6 +3,13 @@
   description="Set your business context and keep your outreach consistent."
   eyebrow="WORKSPACE SETTINGS"
 />
+@if (auth.user(); as account) {
+  <section class="card account-session" aria-label="Your account">
+    <div><h2>Your account</h2><p>{{ account.name }} · {{ account.email }}</p><small>{{ account.role === 'owner' ? 'Workspace owner' : 'Workspace member' }}</small></div>
+    <button type="button" (click)="logout()" [disabled]="logoutBusy()">{{ logoutBusy() ? 'Logging out…' : 'Log out' }}</button>
+    @if (logoutError()) { <p class="error" role="alert">{{ logoutError() }}</p> }
+  </section>
+}
 <section class="card integrations" aria-label="Service connections">
   <h2>Service connections</h2>
   @if (integrations(); as status) {

@@ -10,8 +10,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import UnauthorizedException
+from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.db.session import get_db
+from app.services.authorization import permissions_for
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -30,7 +31,26 @@ async def require_auth(
     if settings.AUTH_ENABLED:
         from app.services.auth import current_user
 
-        await current_user(request, db)
+        user = await current_user(request, db)
+        permissions = permissions_for(user.role)
+        if "read" not in permissions:
+            raise ForbiddenException()
+        if "business_write" not in permissions:
+            path = request.url.path.removeprefix(settings.API_V1_PREFIX)
+            assistant = path == "/assistant" or path.startswith("/assistant/")
+            restricted = (
+                "/settings",
+                "/integrations",
+                "/jobs",
+                "/activity",
+                "/analytics",
+                "/leads/export",
+            )
+            if not assistant and (
+                request.method not in {"GET", "HEAD", "OPTIONS"}
+                or any(path == prefix or path.startswith(prefix + "/") for prefix in restricted)
+            ):
+                raise ForbiddenException("Only the workspace owner can perform this operation")
         return
     if not settings.API_TOKEN and settings.is_development:
         return

@@ -52,6 +52,16 @@ lead = call(
         "company_name": "Test Studio",
     },
 )
+# Exercise the actual graph and durable chat API with local, read-only tools.
+conversation = call("POST", "/assistant/conversations", json={})
+chat_path = f"/assistant/conversations/{conversation['id']}"
+chat_input = {"message": "Show leads", "client_key": str(uuid4())}
+chat_result = call("POST", chat_path + "/messages", json=chat_input)
+assert chat_result["reply"]["engine"] == "LangGraph · LangChain"
+assert chat_result["reply"]["mode"] == "local", "Smoke test requires local AI"
+assert any(row["id"] == lead["id"] for row in chat_result["reply"]["evidence"][0]["records"])
+assert call("POST", chat_path + "/messages", json=chat_input) == chat_result
+assert len(call("GET", chat_path)["turns"]) == 2
 campaign = call(
     "POST",
     "/campaigns",
@@ -165,6 +175,7 @@ print(  # noqa: T201 -- CLI verification output
                 "lead",
                 "campaign",
                 "durable AI workflow",
+                "LangGraph assistant reads, history and idempotent retry",
                 "review approval",
                 "worker email",
                 "signed reply",

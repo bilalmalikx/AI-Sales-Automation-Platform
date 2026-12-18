@@ -6,7 +6,7 @@ STATE="$ROOT/.local"
 mkdir -p "$STATE"
 chmod 700 "$STATE"
 cd "$ROOT/backend"
-COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.live.yml -f docker-compose.delivery.yml)
+COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.live.yml)
 
 frontend_pid() {
   local pid cwd command

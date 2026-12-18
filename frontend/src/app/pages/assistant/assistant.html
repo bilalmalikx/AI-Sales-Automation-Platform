@@ -1,0 +1,80 @@
+<app-page-header title="Your next move. A little clearer." eyebrow="SKILLEDHAT · SALES ASSISTANT" description="Ask about your workspace. Find opportunities. Turn a good idea into a reviewed next step.">
+  <span class="assistant-badge"><span></span> Your workspace assistant</span>
+</app-page-header>
+<div class="assistant-layout">
+  <div role="complementary" class="history-panel" aria-label="Assistant conversations">
+    <button class="primary new-chat" (click)="chat.newConversation()" [disabled]="chat.busy() || chat.loading() || !!chat.actionBusy()">+ New conversation</button>
+    @if (chat.current()) {
+      @if (confirmHistoryDelete() === chat.current()) {
+        <div role="alert"><p>Delete this conversation and its pending previews? Completed business actions remain unchanged.</p><button (click)="deleteHistory()" [disabled]="chat.busy() || chat.loading() || !!chat.actionBusy()">Confirm deletion</button><button (click)="confirmHistoryDelete.set('')">Keep conversation</button></div>
+      } @else {
+        <button (click)="confirmHistoryDelete.set(chat.current())" [disabled]="chat.busy() || chat.loading() || !!chat.actionBusy()">Delete current conversation</button>
+      }
+    }
+    <div class="history-heading">YOUR CONVERSATIONS</div>
+    @if (!chat.conversations().length && !chat.loading()) { <p class="history-empty">A fresh space for your next idea.<br />Your conversations stay private to your account.</p> }
+    @for (conversation of chat.conversations(); track conversation.id) {
+      <button class="history-item" [class.selected]="chat.current() === conversation.id" (click)="chat.select(conversation.id)" [disabled]="chat.busy() || chat.loading() || !!chat.actionBusy()" [attr.aria-current]="chat.current() === conversation.id ? 'true' : null">
+        <span>{{ conversation.title }}</span><small>{{ conversation.updated_at | date:'MMM d, h:mm a' }}</small>
+      </button>
+    }
+    <div class="history-note"><span class="mini-spark">✧</span><h3>A helpful second pair of eyes.</h3><p>Real workspace records. Thoughtful drafts. You stay in charge of every action.</p><small>Powered by LangChain + LangGraph</small></div>
+  </div>
+  <section class="chat-panel" aria-label="Sales Assistant">
+    <div class="chat-top"><div class="assistant-avatar" aria-hidden="true">S<span>✧</span></div><div><h2>Skilledhat Assistant</h2><p>Research, conversations and your next step.</p></div><span class="review-label">Review before action</span></div>
+    <div class="messages" #messages role="log" aria-label="Conversation messages" aria-live="polite" [attr.aria-busy]="chat.busy() || chat.loading()">
+      @if (chat.loading()) { <div class="loading-message"><span class="loading-dot"></span> Loading your conversation…</div> }
+      @if (!chat.turns().length && !chat.loading()) {
+        <div class="welcome"><div class="welcome-symbol" aria-hidden="true">✧</div><span class="eyebrow">LESS BUSYWORK. MORE CLARITY.</span><h2>What can we move<br />forward today?</h2><p>I can research leads, explain results and prepare your outreach. Changes start with a preview, and happen after your confirmation.</p>
+          <div class="suggestions">@for (suggestion of suggestions; track suggestion.title) { <button (click)="send(suggestion.text)"><strong>{{ suggestion.title }}</strong><span>{{ suggestion.text }}</span><b aria-hidden="true">↗</b></button> }</div>
+        </div>
+      }
+      @for (turn of chat.turns(); track $index) {
+        @if (turn.role === 'user') { <div class="user-message"><span class="message-label">YOU</span><p>{{ turn.content }}</p></div> }
+        @else if (turn.reply; as reply) {
+          <article class="assistant-message" dir="auto"><div class="message-label">SKILLEDHAT ASSISTANT @if (reply.mode === 'local') { <span class="test-label">Local test mode</span> } @else if (reply.mode === 'ollama') { <span class="test-label">Local Ollama</span> }</div>
+            <h2>{{ reply.presentation.title }}</h2>
+            <p class="response-summary">@for (part of parts(reply.presentation.summary); track $index) { @if (part.strong) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} } }</p>
+            @if (reply.presentation.highlights.length) { <ul class="highlights">@for (highlight of reply.presentation.highlights; track $index) { <li>{{ highlight }}</li> }</ul> }
+            @for (section of reply.presentation.sections; track $index) { <section class="response-section"><h3>{{ section.heading }}</h3><p>@for (part of parts(section.description); track $index) { @if (part.strong) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} } }</p>@if (section.bullets.length) { <ul>@for (bullet of section.bullets; track $index) { <li>{{ bullet }}</li> }</ul> }</section> }
+            @for (evidence of reply.evidence; track $index) {
+              <section class="evidence-block"><div class="evidence-head"><h3>{{ evidence.title }}</h3><span class="source-label">WORKSPACE DATA</span></div>
+                @if (evidence.period) { <p class="data-scope">{{ evidence.period === 'all' ? 'All time' : evidence.period === 'today' ? 'Today' : 'Last 7 days' }} · {{ evidence.timezone }}</p> }
+                @if (evidence.metrics?.length && reply.intent === 'ANALYTICS_REQUEST') { <dl class="chat-metrics">@for (metric of evidence.metrics; track metric.label) { <div><dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd></div> }</dl> }
+                @if (evidence.total !== undefined) { <p class="result-count">{{ evidence.total }} matching records · showing {{ evidence.records.length }}</p> }
+                <div class="record-list">@for (record of evidence.records.slice(0, 3); track record.id) { <section class="result-record"><div class="record-title"><h4>{{ record.title }}</h4><a [routerLink]="route(record.route)">Open ↗</a></div><dl>@for (field of record.fields; track field.label) { <div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div> }</dl><small class="record-id">Record {{ record.id }}</small></section> }</div>
+                @if (evidence.records.length > 3) { <details class="more-records"><summary>View {{ evidence.records.length - 3 }} more records</summary>@for (record of evidence.records.slice(3); track record.id) { <section class="result-record"><div class="record-title"><h4>{{ record.title }}</h4><a [routerLink]="route(record.route)">Open ↗</a></div><dl>@for (field of record.fields; track field.label) { <div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div> }</dl><small class="record-id">Record {{ record.id }}</small></section> }</details> }
+                @if (evidence.note) { <p class="source-note">{{ evidence.note }}</p> }
+              </section>
+            }
+            @for (action of reply.actions; track action.id) {
+              <section class="action-preview" [class.completed]="action.status === 'executed'" [attr.aria-label]="action.preview.title + ' preview'">
+                <div class="preview-heading"><span>YOUR REVIEW</span><span class="action-state">{{ action.status === 'pending' && expired(action) ? 'Expired' : action.status }}</span></div>
+                <h3>{{ action.preview.title }}</h3><p>{{ action.status === 'pending' ? action.preview.description : 'Reviewed action details.' }}</p>
+                <dl class="preview-fields">@for (field of action.preview.fields; track $index) { <div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div> }</dl>
+                @if (action.status === 'pending' && !expired(action)) {
+                  @if (!chat.canExecute()) { <p role="status">Your current role cannot execute this action. Ask the workspace owner to review it.</p> }
+                  <p class="expiry">Preview expires {{ action.expires_at | date:'h:mm a' }}. No change has executed.</p>
+                  <label class="acknowledgement"><input type="checkbox" [ngModel]="!!acknowledged()[action.id]" (ngModelChange)="acknowledge(action.id, $event)" [disabled]="!!chat.actionBusy() || chat.busy()" /><span>{{ action.kind === 'approve_email' ? 'I reviewed the complete draft, including unverified research, and approve this revision.' : 'I reviewed these details and approve this action.' }}</span></label>
+                  <div class="action-buttons"><button class="primary" (click)="decide(action, 'confirm')" [disabled]="!chat.canExecute() || !acknowledged()[action.id] || !!chat.actionBusy() || chat.busy()">{{ chat.actionBusy() === action.id ? 'Applying…' : 'Confirm action ↗' }}</button><button (click)="decide(action, 'cancel')" [disabled]="!!chat.actionBusy() || chat.busy()">Cancel preview</button></div>
+                } @else {
+                  <div class="action-outcome" role="status"><strong>{{ action.status === 'executed' ? 'Saved to your workspace' : action.status === 'cancelled' ? 'Preview cancelled — no change made' : action.status === 'executing' ? 'Execution in progress — reload shortly; do not repeat' : action.status === 'pending' ? 'Preview expired — ask for a fresh preview' : 'Action needs attention' }}</strong>@if (action.result.description) { <p>{{ action.result.description }}</p> }@if (action.result.status) { <span class="status-tag">Backend status: {{ action.result.status }}</span> }</div>
+                  @if (action.status !== 'cancelled') { <a class="workspace-link" [routerLink]="route(action.result.route || action.preview.route)">Check in workspace ↗</a> }
+                }
+              </section>
+            }
+            @if (reply.trace.length) { <details class="activity-trace"><summary>{{ reply.tool_calls }} workspace tool {{ reply.tool_calls === 1 ? 'check' : 'checks' }}</summary>@for (entry of reply.trace; track $index) { <p>{{ entry.name === 'workspace_data' ? 'Read workspace records' : 'Prepared action preview' }} <span>{{ entry.status }} · {{ entry.duration_ms }} ms</span></p> }</details> }
+          </article>
+        }
+      }
+      @if (chat.busy() && chat.streaming(); as draft) {
+        <article class="assistant-message" aria-label="Live assistant response" dir="auto"><div class="message-label">SKILLEDHAT ASSISTANT · LIVE</div><h2>{{ draft.title }}</h2><p class="response-summary">@for (part of parts(draft.summary); track $index) { @if (part.strong) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} } }</p></article>
+      }
+      @if (chat.busy()) { <div class="thinking" role="status"><span class="thinking-dots"><i></i><i></i><i></i></span><div><strong>{{ chat.streamStatus() || 'Preparing your response…' }}</strong><p>Only validated answer text is shown.</p></div></div> }
+    </div>
+    @if (chat.error()) { <div class="chat-error" role="alert">{{ chat.error() }} @if (chat.retryAvailable()) { <button (click)="chat.retry()" [disabled]="chat.busy()">Retry message ↗</button> }</div> }
+    @if (chat.actionError()) { <div class="chat-error" role="alert">{{ chat.actionError() }} <button (click)="chat.select(chat.current())" [disabled]="chat.busy() || !!chat.actionBusy()">Refresh conversation ↗</button></div> }
+    @if (chat.busy()) { <button class="stop-response" type="button" (click)="chat.stop()">Stop response</button> }
+    <form class="composer" (ngSubmit)="send()"><label for="assistant-message" class="sr-only">Message your Sales Assistant</label><div class="composer-input"><textarea id="assistant-message" name="message" [(ngModel)]="draft" (keydown)="key($event)" placeholder="Ask about leads, plan outreach, or find your next step…" rows="2" maxlength="6000" [disabled]="chat.busy() || chat.loading() || !!chat.actionBusy()"></textarea><button class="primary send-button" type="submit" [disabled]="!draft.trim() || chat.busy() || chat.loading() || !!chat.actionBusy()" aria-label="Send message">Send ↗</button></div><div class="composer-footer"><span>Enter to send · Shift + Enter for a new line</span><span>{{ draft.length }}/6000</span></div><p class="chat-disclaimer">AI guidance can be imperfect. Review source records and every action preview.</p></form>
+  </section>
+</div>

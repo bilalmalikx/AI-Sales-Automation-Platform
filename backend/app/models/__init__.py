@@ -31,5 +31,6 @@ __all__ = [
     "WorkspaceSettings",
 ]
 
+from app.models.assistant import ChatAction, ChatRequest, Conversation  # noqa: F401
 from app.models.auth import Session, User  # noqa: F401
 from app.models.discovery import DiscoveryRun, DiscoverySchedule, Prospect  # noqa: F401

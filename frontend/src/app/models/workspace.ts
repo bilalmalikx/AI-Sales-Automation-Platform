@@ -111,6 +111,7 @@ export const LEAD_STATUSES: LeadStatus[] = [
 ];
 export const NAVIGATION = [
   { id: 'overview', label: 'Overview' },
+  { id: 'assistant', label: 'Sales Assistant' },
   { id: 'discovery', label: 'Business discovery' },
   { id: 'leads', label: 'Leads' },
   { id: 'campaigns', label: 'Campaigns' },

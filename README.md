@@ -25,3 +25,13 @@ bundle; server deployment remains manual.
 
 Never commit `.env`, OAuth client JSON, mailbox contents, database dumps or API keys.
 CI uses local providers and does not send customer email or run paid discovery.
+
+### Internal Sales Assistant
+
+The **Sales Assistant** page uses LangChain tools and LangGraph to read real workspace records and prepare reviewed actions. Responses include styled headings, highlights, source records and expiring confirmation cards. Email approval and sending remain separate confirmations. See [assistant configuration, capabilities and safeguards](docs/sales-assistant.md).
+
+For real on-device AI inference, see [local Ollama setup](docs/local-ollama.md). The standard local lifecycle keeps external delivery disabled; enabling SMTP/calendar delivery is a separate explicit action.
+
+Assistant security implementation, threat model, verification, and remaining enterprise isolation work: [security upgrade notes](docs/assistant-security-upgrade.md).
+
+Live chatbot streaming, Stop/retry behavior, and response-language policy: [streaming notes](docs/assistant-streaming.md).

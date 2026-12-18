@@ -202,7 +202,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         logger.warning(
             "request_validation_error",
-            errors=exc.errors(),
+            errors=[{"loc": e["loc"], "type": e["type"]} for e in exc.errors()],
             path=request.url.path,
         )
         return _build_error_response(

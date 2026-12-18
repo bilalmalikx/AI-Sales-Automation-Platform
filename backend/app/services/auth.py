@@ -56,9 +56,11 @@ def check_origin(request: Request):
 
 async def current_user(request: Request, db: AsyncSession = Depends(get_db)) -> User:
     token = request.cookies.get(COOKIE, "")
-    session = await db.get(Session, digest(token)) if token else None
+    session = await db.get(Session, digest(token), populate_existing=True) if token else None
     user = (
-        await db.get(User, session.user_email) if session and session.expires_at > now() else None
+        await db.get(User, session.user_email, populate_existing=True)
+        if session and session.expires_at > now()
+        else None
     )
     if not user or not user.verified:
         raise UnauthorizedException("Please log in to your workspace")

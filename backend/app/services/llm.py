@@ -241,6 +241,8 @@ class LLMService:
         Returns:
             Estimated cost in USD
         """
+        if settings.AI_PROVIDER == "ollama":
+            return 0.0  # No cloud API token charges for local inference.
         # Pricing map (input_cost_per_1k, output_cost_per_1k)
         pricing = {
             "gpt-4": (0.03, 0.06),

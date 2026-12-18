@@ -3,7 +3,8 @@ services:
   api:
     env_file: .env
     environment:
-      AI_PROVIDER: openai
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
       EMAIL_PROVIDER: smtp
       LIVE_DELIVERY_ENABLED: "false"
       CALENDAR_PROVIDER: ${CALENDAR_PROVIDER:-local}
@@ -11,21 +12,24 @@ services:
   worker:
     env_file: .env
     environment:
-      AI_PROVIDER: openai
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
       EMAIL_PROVIDER: smtp
       LIVE_DELIVERY_ENABLED: "false"
       CALENDAR_PROVIDER: ${CALENDAR_PROVIDER:-local}
   beat:
     env_file: .env
     environment:
-      AI_PROVIDER: openai
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
       EMAIL_PROVIDER: smtp
       LIVE_DELIVERY_ENABLED: "false"
       CALENDAR_PROVIDER: ${CALENDAR_PROVIDER:-local}
   migrate:
     env_file: .env
     environment:
-      AI_PROVIDER: openai
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
       EMAIL_PROVIDER: smtp
       LIVE_DELIVERY_ENABLED: "false"
       CALENDAR_PROVIDER: ${CALENDAR_PROVIDER:-local}
